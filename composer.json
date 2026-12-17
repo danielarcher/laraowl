@@ -26,6 +26,7 @@
         "laravel/tinker": "^3.0",
         "laravel/wayfinder": "^0.1.14",
         "minishlink/web-push": "^11.0",
+        "open-telemetry/gen-otlp-protobuf": "^1.11",
         "spatie/laravel-medialibrary": "^11.0"
     },
     "require-dev": {

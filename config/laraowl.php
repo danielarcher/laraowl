@@ -134,4 +134,19 @@ return [
         'drain_seconds' => (int) env('LARAOWL_INGEST_DRAIN_SECONDS', 20),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | OpenTelemetry (OTLP)
+    |--------------------------------------------------------------------------
+    |
+    | Apps exporting traces over OTLP send every query as a span. Each is
+    | counted on its request, command or job; only the slower ones are kept
+    | as query records, so a busy app doesn't flood the records table.
+    |
+    */
+
+    'otlp' => [
+        'slow_query_ms' => (int) env('LARAOWL_OTLP_SLOW_QUERY_MS', 100),
+    ],
+
 ];

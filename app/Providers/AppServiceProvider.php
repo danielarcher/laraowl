@@ -6,6 +6,9 @@ use App\Services\ArrayIngestBuffer;
 use App\Services\Domains\DomainProbe;
 use App\Services\Domains\LiveDomainProbe;
 use App\Services\IngestBuffer;
+use App\Services\Live\ArrayLiveStore;
+use App\Services\Live\LiveStore;
+use App\Services\Live\RedisLiveStore;
 use App\Services\Push\MinishlinkPushGateway;
 use App\Services\Push\PushGateway;
 use App\Services\RedisIngestBuffer;
@@ -28,6 +31,11 @@ class AppServiceProvider extends ServiceProvider
                 $app['redis']->connection(config('laraowl.ingest.redis_connection')),
                 config('laraowl.ingest.max_failed'),
             ),
+        });
+
+        $this->app->singleton(LiveStore::class, fn ($app): LiveStore => match (config('laraowl.live.store')) {
+            'array' => new ArrayLiveStore,
+            default => new RedisLiveStore($app['redis']->connection(config('laraowl.live.redis_connection'))),
         });
 
         $this->app->bind(PushGateway::class, MinishlinkPushGateway::class);

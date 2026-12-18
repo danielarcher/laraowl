@@ -9,6 +9,7 @@ use App\Http\Controllers\Projects\ProjectController;
 use App\Http\Controllers\Projects\RecordController;
 use App\Http\Controllers\Projects\ThresholdController;
 use App\Http\Controllers\Servers\ServerController;
+use App\Http\Controllers\Teams\LiveController;
 use App\Http\Controllers\Teams\OverviewController;
 use App\Http\Controllers\Teams\TeamController;
 use App\Http\Controllers\Teams\TeamInvitationController;
@@ -64,6 +65,15 @@ Route::prefix('{current_team}/domains')
     ->group(function () {
         Route::get('/', [DomainController::class, 'index'])->name('domains.index');
         Route::post('scan', [DomainController::class, 'scan'])->middleware('throttle:4,1')->name('domains.scan');
+    });
+
+// Every app of the team as it happens: the page, and the data it asks for
+// every second. Registered before the project routes, like the servers.
+Route::prefix('{current_team}/live')
+    ->middleware(['auth', 'verified', EnsureTeamMembership::class])
+    ->group(function () {
+        Route::get('/', [LiveController::class, 'index'])->name('live');
+        Route::get('data', [LiveController::class, 'data'])->middleware('throttle:300,1')->name('live.data');
     });
 
 // Every app of the team on one page; like the servers routes, registered

@@ -67,6 +67,26 @@ class ServerMetricService
     }
 
     /**
+     * Every server of the team with only its newest sample: the light read
+     * the live page repeats.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function latest(Team $team): array
+    {
+        $servers = $team->servers()->orderBy('name')->get();
+        $latest = $this->latestSamples($servers->modelKeys());
+
+        return $servers
+            ->map(fn (Server $server) => [
+                ...$this->summary($server),
+                'latest' => $latest->has($server->id) ? $this->presentSample($latest[$server->id]) : null,
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
      * The newest sample of each server, keyed by server id. Each id is looked
      * up on the (server_id, recorded_ts) index; latestOfMany() groups the whole
      * table first, which took ~200ms on a few hundred thousand samples.

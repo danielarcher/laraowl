@@ -8,10 +8,12 @@ use App\Models\Project;
 use App\Models\Record;
 use App\Models\RecordRollup;
 use App\Models\Threshold;
+use App\Services\Live\LiveWindow;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Casts\Json;
 use Illuminate\Database\Eloquent\JsonEncodingException;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 class IngestService
 {
@@ -58,8 +60,9 @@ class IngestService
     {
         $this->thresholds = null;
         $plan = $this->detailSampler->plan($records);
+        $stored = [];
 
-        DB::transaction(function () use ($project, $records, $receivedAt, $plan) {
+        DB::transaction(function () use ($project, $records, $receivedAt, $plan, &$stored) {
             if (DB::connection()->getDriverName() === 'pgsql') {
                 // A crash may lose the last moment of monitoring data, never
                 // corrupt it. Not waiting for the WAL flush on every batch
@@ -153,6 +156,7 @@ class IngestService
 
             $this->insertRows($rows);
             $this->rollupWriter->record($project, $batch);
+            $stored = $batch;
 
             // After the rollups, so the batch that just arrived is counted,
             // and once for the batch rather than once per exception in it.
@@ -161,7 +165,28 @@ class IngestService
             }
         });
 
+        $this->recordLive($project, $stored);
+
         ProjectDataIngested::dispatch($project);
+    }
+
+    /**
+     * Hands the stored batch to the live page. Live counts are a view, never
+     * worth failing an ingest over: a Redis hiccup only leaves a gap there.
+     *
+     * @param  list<array{type: string, payload: array<string, mixed>, fingerprint: string|null, created_at: CarbonInterface}>  $batch
+     */
+    protected function recordLive(Project $project, array $batch): void
+    {
+        if ($batch === []) {
+            return;
+        }
+
+        try {
+            app(LiveWindow::class)->record($project, $batch);
+        } catch (Throwable $e) {
+            report($e);
+        }
     }
 
     /**

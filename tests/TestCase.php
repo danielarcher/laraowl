@@ -3,6 +3,7 @@
 namespace Tests;
 
 use App\Http\Middleware\CheckOnboarding;
+use App\Services\Live\ArrayLiveStore;
 use Illuminate\Database\SQLiteConnection;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Facades\DB;
@@ -15,6 +16,7 @@ abstract class TestCase extends BaseTestCase
         parent::setUp();
 
         $this->withoutVite();
+        ArrayLiveStore::flush();
         $this->withoutMiddleware(CheckOnboarding::class);
 
         $connection = DB::connection();

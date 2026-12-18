@@ -16,6 +16,11 @@ export function slotOf(data: SeriesPoint[]): number {
 export function tickLabel(t: number, step: number, span: number): string {
     const date = new Date(t * 1000);
 
+    // Labels under a minute apart need the seconds.
+    if (step < 60) {
+        return format(date, 'HH:mm:ss');
+    }
+
     // A day's window plus a point or two of overhang still reads as clock time.
     if (span <= 90_000) {
         return format(date, 'HH:mm');
@@ -27,8 +32,8 @@ export function tickLabel(t: number, step: number, span: number): string {
 }
 
 const STEPS = [
-    300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400, 172800, 432000,
-    604800,
+    10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200,
+    86400, 172800, 432000, 604800,
 ];
 
 /** Seconds since the epoch on the viewer's wall clock. */
@@ -79,6 +84,15 @@ export function niceTicks(
 /** Tooltip title: the slot's whole range, dd/mm and 24h. */
 export function rangeLabel(t: number, slot: number): string {
     const start = new Date(t * 1000);
+
+    // Second-wide points (the live page) name their seconds.
+    if (slot < 60) {
+        const end = new Date((t + slot) * 1000);
+
+        return slot === 1
+            ? format(start, 'dd/MM/yyyy HH:mm:ss')
+            : `${format(start, 'dd/MM/yyyy HH:mm:ss')} – ${format(end, 'HH:mm:ss')}`;
+    }
 
     if (slot <= 60) {
         return format(start, 'dd/MM/yyyy HH:mm');

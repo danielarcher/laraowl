@@ -289,6 +289,19 @@
     }
 }
 
+/* The live page: a steady beat on its status dot, new events fading in. */
+@keyframes live-beat {
+    50% {
+        opacity: 0.35;
+    }
+}
+
+@keyframes row-in {
+    from {
+        opacity: 0;
+    }
+}
+
 @layer utilities {
     .enter,
     .enter-stagger > * {
@@ -328,6 +341,19 @@
         animation: value-in 260ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
     }
 
+    .live-beat {
+        animation: live-beat 2s ease-in-out infinite;
+    }
+
+    .live-row {
+        animation: row-in 400ms ease-out backwards;
+    }
+
+    /* Figures that change every second just change. */
+    .live-static .value-in {
+        animation: none;
+    }
+
     /* A visit that takes a moment dims what is about to be replaced. */
     .visit-pending {
         opacity: 0.55;
@@ -344,7 +370,9 @@
     .enter,
     .enter-stagger > *,
     .chart-reveal .recharts-surface,
-    .value-in {
+    .value-in,
+    .live-beat,
+    .live-row {
         animation: none;
     }
 

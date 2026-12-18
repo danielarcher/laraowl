@@ -21,6 +21,7 @@ import {
     Lock as LockIcon,
     Server as ServerIcon,
     Radar,
+    Radio,
     Globe2,
 } from 'lucide-react';
 import AppLogoIcon from '@/components/app-logo-icon';
@@ -233,6 +234,11 @@ export function AppSidebar() {
                                 title: 'Overview',
                                 href: overviewUrl,
                                 icon: Radar,
+                            },
+                            {
+                                title: 'Live',
+                                href: `/${teamSlug}/live`,
+                                icon: Radio,
                             },
                             {
                                 title: 'Servers',

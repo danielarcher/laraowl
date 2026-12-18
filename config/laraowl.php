@@ -136,6 +136,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Live
+    |--------------------------------------------------------------------------
+    |
+    | The live page's last hour: per-second counters and recent events that
+    | the ingest drain writes and the page reads every second, never touching
+    | the database. "redis" in production, "array" (one process) for tests.
+    |
+    */
+
+    'live' => [
+        'store' => env('LARAOWL_LIVE_STORE', 'redis'),
+        'redis_connection' => env('LARAOWL_LIVE_REDIS_CONNECTION', 'default'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | OpenTelemetry (OTLP)
     |--------------------------------------------------------------------------
     |

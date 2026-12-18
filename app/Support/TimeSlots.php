@@ -14,11 +14,13 @@ use Throwable;
 final class TimeSlots
 {
     /**
-     * Seconds per point and points per preset period: a minute grid for the
-     * last hour, then about 150 points however long the window is.
+     * Seconds per point and points per preset period: a minute grid up to
+     * three hours, then 150 to 180 points however long the window is.
      */
     private const PRESETS = [
         '1h' => [60, 60],
+        '3h' => [60, 180],
+        '6h' => [120, 180],
         '24h' => [600, 144],
         '7d' => [3600, 168],
         '14d' => [7200, 168],

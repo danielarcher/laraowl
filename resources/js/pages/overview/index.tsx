@@ -91,6 +91,8 @@ type OverviewProps = {
 
 const PERIOD_LABELS: Record<string, string> = {
     '1h': 'last hour',
+    '3h': 'last 3 hours',
+    '6h': 'last 6 hours',
     '24h': 'last 24 hours',
     '7d': 'last 7 days',
     '14d': 'last 14 days',

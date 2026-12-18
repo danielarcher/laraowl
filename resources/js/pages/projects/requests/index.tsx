@@ -300,7 +300,7 @@ export default function RequestsIndex({
                             >
                                 All routes
                             </button>
-                            {period === '1h' && (
+                            {['1h', '3h', '6h'].includes(period ?? '') && (
                                 <span className="ml-auto text-muted-foreground">
                                     10-minute points
                                 </span>

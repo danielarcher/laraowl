@@ -23,6 +23,8 @@ import { cn } from '@/lib/utils';
 
 export const filters = [
     { label: '1H', value: '1h' },
+    { label: '3H', value: '3h' },
+    { label: '6H', value: '6h' },
     { label: '24H', value: '24h' },
     { label: '7D', value: '7d' },
     { label: '14D', value: '14d' },

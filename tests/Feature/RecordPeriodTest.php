@@ -32,6 +32,25 @@ test('known periods keep their windows', function () {
         ->and(Record::query()->forPeriod('30d')->count())->toBe(1);
 });
 
+test('the 3h and 6h periods reach back three and six hours', function () {
+    $project = Project::factory()->create();
+
+    foreach ([2, 5, 8] as $hours) {
+        Record::create([
+            'project_id' => $project->id,
+            'type' => 'request',
+            'fingerprint' => 'f',
+            'payload' => ['status_code' => 200],
+            'created_at' => now()->subHours($hours),
+        ]);
+    }
+
+    expect(Record::query()->forPeriod('1h')->count())->toBe(0)
+        ->and(Record::query()->forPeriod('3h')->count())->toBe(1)
+        ->and(Record::query()->forPeriod('6h')->count())->toBe(2)
+        ->and(Record::query()->forPeriod('24h')->count())->toBe(3);
+});
+
 test('a custom period uses the supplied bounds', function () {
     $project = Project::factory()->create();
     seedRecordAgedDays($project, 3);
@@ -47,4 +66,4 @@ test('every period still applies a created_at bound', function (?string $period)
     $sql = Record::query()->forPeriod($period)->toSql();
 
     expect($sql)->toContain('created_at');
-})->with([null, 'bogus', '1h', '24h', '7d', '14d', '30d']);
+})->with([null, 'bogus', '1h', '3h', '6h', '24h', '7d', '14d', '30d']);

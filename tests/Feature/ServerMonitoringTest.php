@@ -164,6 +164,27 @@ test('a server detail page charts the selected period', function () {
         );
 });
 
+test('a server detail page charts the last 3 or 6 hours', function (string $period, int $bucket, int $points) {
+    [$user, $team] = serverTeam();
+    $server = Server::factory()->create(['team_id' => $team->id]);
+
+    foreach ([1, 120, 300, 480] as $minutes) {
+        ServerMetric::factory()->for($server)->minutesAgo($minutes)->create();
+    }
+
+    $this->actingAs($user)
+        ->get(route('servers.show', ['current_team' => $team->slug, 'server' => $server->id, 'period' => $period]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('period', $period)
+            ->where('bucket_seconds', $bucket)
+            ->has('history', $points)
+        );
+})->with([
+    '3h' => ['3h', 60, 2],
+    '6h' => ['6h', 120, 3],
+]);
+
 test('another team cannot see a server', function () {
     [$user, $team] = serverTeam();
     $otherServer = Server::factory()->create();

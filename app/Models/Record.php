@@ -81,6 +81,8 @@ class Record extends Model
     {
         return match ($period) {
             '1h' => now()->subHour(),
+            '3h' => now()->subHours(3),
+            '6h' => now()->subHours(6),
             '7d' => now()->subDays(7),
             '14d' => now()->subDays(14),
             '30d' => now()->subDays(30),

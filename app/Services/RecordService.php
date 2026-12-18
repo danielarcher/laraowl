@@ -1265,6 +1265,8 @@ class RecordService
         if ($period && $period !== 'all') {
             $minutes = match ($period) {
                 '1h' => 60,
+                '3h' => 180,
+                '6h' => 360,
                 '24h' => 1440,
                 '7d' => 10080,
                 '30d' => 43200,

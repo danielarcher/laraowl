@@ -14,11 +14,12 @@ import {
     seriesColor,
 } from '@/components/charts/format';
 import { TimeSeriesChart } from '@/components/charts/time-series-chart';
+import { LiveServers } from '@/components/live/live-servers';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useLiveFeed } from '@/hooks/use-live-feed';
 import { usePersistedState } from '@/hooks/use-persisted-state';
-import type { LiveEvent, LiveTotals } from '@/lib/live';
+import type { LiveEvent, LiveServer, LiveTotals } from '@/lib/live';
 import {
     buildSeries,
     formatRate,
@@ -29,24 +30,19 @@ import {
 } from '@/lib/live';
 import { cn } from '@/lib/utils';
 
-type App = { id: number; name: string; slug: string };
-
-type ServerSample = {
+type App = {
     id: number;
     name: string;
-    cpu_count: number | null;
-    is_online: boolean;
-    latest: {
-        recorded_at: string;
-        cpu: number;
-        memory: number | null;
-        load: [number, number, number];
-    } | null;
+    slug: string;
+    server_id: number | null;
 };
+
+/** What the page follows: one app, or every app on one server. */
+type Focus = { kind: 'app' | 'server'; id: number } | null;
 
 type Props = {
     apps: App[];
-    servers: ServerSample[];
+    servers: LiveServer[];
     windows: number[];
     latencyBoundaries: number[];
 };
@@ -292,9 +288,9 @@ export default function Live({
     );
     const minutes = Number(stored);
     const [paused, setPaused] = useState(false);
-    const [focus, setFocus] = useState<number | null>(null);
+    const [focus, setFocus] = useState<Focus>(null);
     const [eventFilter, setEventFilter] = useState<EventFilter>('all');
-    const feed = useLiveFeed<ServerSample>(
+    const feed = useLiveFeed<LiveServer>(
         teamSlug,
         minutes,
         paused,
@@ -305,21 +301,48 @@ export default function Live({
         () => new Map(apps.map((app) => [app.id, app])),
         [apps],
     );
+    const focusIds = useMemo(
+        () =>
+            focus === null
+                ? null
+                : new Set(
+                      focus.kind === 'app'
+                          ? [focus.id]
+                          : apps
+                                .filter((app) => app.server_id === focus.id)
+                                .map((app) => app.id),
+                  ),
+        [focus, apps],
+    );
+    const inFocus = (appId: number) => focusIds === null || focusIds.has(appId);
+    const focusLabel =
+        focus === null
+            ? 'Every app, second by second'
+            : focus.kind === 'app'
+              ? (appsById.get(focus.id)?.name ?? 'One app')
+              : `The apps on ${feed.servers.find((server) => server.id === focus.id)?.name ?? 'one server'}`;
     const to = feed.to;
     // The newest seconds are still filling while the drain catches up.
     const settled = to === null ? 0 : to - Math.ceil(feed.lag) - 1;
     const shown = useMemo(
         () =>
-            focus === null
+            focusIds === null
                 ? feed.seconds
-                : feed.seconds.filter((row) => row.p === focus),
-        [feed.seconds, focus],
+                : feed.seconds.filter((row) => focusIds.has(row.p)),
+        [feed.seconds, focusIds],
     );
     const everything = useMemo(
         () => summarize(feed.seconds, settled),
         [feed.seconds, settled],
     );
     const summary = useMemo(() => summarize(shown, settled), [shown, settled]);
+    const appRates = useMemo(
+        () =>
+            new Map(
+                [...everything.apps].map(([id, totals]) => [id, totals.rate]),
+            ),
+        [everything.apps],
+    );
     const colors = useMemo(
         () => rankColors(apps, everything.apps),
         [apps, everything.apps],
@@ -342,11 +365,10 @@ export default function Live({
     const quiet = ranked.filter((app) => !everything.apps.has(app.id));
     const chartApps = active.filter(
         (app) =>
-            (focus === null || app.id === focus) &&
-            (everything.apps.get(app.id)?.requests ?? 0) > 0,
+            inFocus(app.id) && (everything.apps.get(app.id)?.requests ?? 0) > 0,
     );
     const events = feed.events
-        .filter((event) => focus === null || event.p === focus)
+        .filter((event) => inFocus(event.p))
         .filter((event) => matchesFilter(event, eventFilter))
         .slice(0, 100);
     const p95 = latencyQuantile(summary.all.buckets, 0.95, latencyBoundaries);
@@ -362,10 +384,7 @@ export default function Live({
                         Live
                     </h1>
                     <p className="mt-1 text-[13px] text-foreground/45">
-                        {focus === null
-                            ? `Every app, second by second`
-                            : (appsById.get(focus)?.name ?? 'One app')}{' '}
-                        · last {windowPhrase(minutes)} ·{' '}
+                        {focusLabel} · last {windowPhrase(minutes)} ·{' '}
                         {slot === 1
                             ? 'one point a second'
                             : `${slot}-second points`}
@@ -615,20 +634,28 @@ export default function Live({
                                         <li key={app.id}>
                                             <button
                                                 type="button"
-                                                aria-pressed={focus === app.id}
+                                                aria-pressed={
+                                                    focus?.kind === 'app' &&
+                                                    focus.id === app.id
+                                                }
                                                 onClick={() =>
                                                     setFocus((current) =>
-                                                        current === app.id
+                                                        current?.kind ===
+                                                            'app' &&
+                                                        current.id === app.id
                                                             ? null
-                                                            : app.id,
+                                                            : {
+                                                                  kind: 'app',
+                                                                  id: app.id,
+                                                              },
                                                     )
                                                 }
                                                 className={cn(
                                                     'grid w-full grid-cols-[minmax(0,1fr)_4.5rem_4.5rem_4rem_4.5rem_4.5rem_4.5rem] items-center gap-3 border-b border-border/50 px-4 py-2 text-left text-xs transition-colors hover:bg-muted/50',
-                                                    focus === app.id &&
+                                                    focus?.kind === 'app' &&
+                                                        focus.id === app.id &&
                                                         'bg-muted/70',
-                                                    focus !== null &&
-                                                        focus !== app.id &&
+                                                    !inFocus(app.id) &&
                                                         'opacity-50',
                                                 )}
                                             >
@@ -705,74 +732,24 @@ export default function Live({
                             )}
                         </section>
 
-                        <section className="rounded-lg border border-border bg-card">
-                            <header className="flex items-center justify-between px-4 pt-3.5 pb-2">
-                                <h3 className="text-xs font-medium text-muted-foreground">
-                                    Servers
-                                </h3>
-                                <span className="text-[11px] text-muted-foreground">
-                                    agents report every minute
-                                </span>
-                            </header>
-                            <ul className="border-t border-border/60">
-                                {feed.servers.map((server) => (
-                                    <li
-                                        key={server.id}
-                                        className="grid grid-cols-[minmax(0,1fr)_3.5rem_3.5rem_3rem] items-center gap-3 border-b border-border/50 px-4 py-2 text-xs last:border-b-0"
-                                    >
-                                        <span className="flex min-w-0 items-center gap-2">
-                                            <span
-                                                aria-hidden
-                                                className={cn(
-                                                    'size-1.5 shrink-0 rounded-full',
-                                                    server.is_online
-                                                        ? 'bg-series-good'
-                                                        : 'bg-series-error',
-                                                )}
-                                            />
-                                            <Link
-                                                href={`/${teamSlug}/servers/${server.id}?period=1h`}
-                                                className="truncate font-medium text-foreground hover:underline"
-                                            >
-                                                {server.name}
-                                            </Link>
-                                        </span>
-                                        <span
-                                            className="text-right font-mono tabular-nums"
-                                            title="CPU"
-                                        >
-                                            {server.latest
-                                                ? `${Math.round(server.latest.cpu)}%`
-                                                : '—'}
-                                        </span>
-                                        <span
-                                            className="text-right font-mono text-muted-foreground tabular-nums"
-                                            title="Memory"
-                                        >
-                                            {server.latest?.memory === null ||
-                                            server.latest === null
-                                                ? '—'
-                                                : `${Math.round(server.latest.memory)}%`}
-                                        </span>
-                                        <span
-                                            className="text-right font-mono text-muted-foreground tabular-nums"
-                                            title="Load, 1 minute"
-                                        >
-                                            {server.latest
-                                                ? server.latest.load[0].toFixed(
-                                                      2,
-                                                  )
-                                                : '—'}
-                                        </span>
-                                    </li>
-                                ))}
-                                {feed.servers.length === 0 && (
-                                    <li className="px-4 py-3 text-[11px] text-muted-foreground">
-                                        No servers report yet.
-                                    </li>
-                                )}
-                            </ul>
-                        </section>
+                        <LiveServers
+                            servers={feed.servers}
+                            apps={apps}
+                            rates={appRates}
+                            colors={colors}
+                            now={to}
+                            followed={
+                                focus?.kind === 'server' ? focus.id : null
+                            }
+                            onFollow={(serverId) =>
+                                setFocus(
+                                    serverId === null
+                                        ? null
+                                        : { kind: 'server', id: serverId },
+                                )
+                            }
+                            teamSlug={teamSlug}
+                        />
                     </div>
 
                     <section className="rounded-lg border border-border bg-card">

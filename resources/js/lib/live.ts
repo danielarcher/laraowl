@@ -39,6 +39,27 @@ export type LiveResponse = {
     servers: unknown[] | null;
 };
 
+/** A server on the live page: its newest sample and its last hour of CPU. */
+export type LiveServer = {
+    id: number;
+    name: string;
+    cpu_count: number | null;
+    last_seen_at: string | null;
+    is_online: boolean;
+    latest: {
+        recorded_at: string;
+        cpu: number;
+        load: [number, number, number];
+        memory: number | null;
+        memory_used: number;
+        memory_total: number;
+        disk: number | null;
+        disk_used: number;
+        disk_total: number;
+    } | null;
+    cpu_hour: Array<{ t: number; cpu: number; cpu_max: number }>;
+};
+
 /** Points every chart draws, whatever the window. */
 export const LIVE_POINTS = 300;
 

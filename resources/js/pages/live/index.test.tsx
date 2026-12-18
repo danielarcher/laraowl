@@ -41,22 +41,42 @@ function renderLive() {
     return render(
         <Live
             apps={[
-                { id: 1, name: 'Shop', slug: 'shop' },
-                { id: 2, name: 'Blog', slug: 'blog' },
-                { id: 3, name: 'Docs', slug: 'docs' },
+                { id: 1, name: 'Shop', slug: 'shop', server_id: 9 },
+                { id: 2, name: 'Blog', slug: 'blog', server_id: 9 },
+                { id: 3, name: 'Docs', slug: 'docs', server_id: 10 },
             ]}
             servers={[
                 {
                     id: 9,
                     name: 'web-1',
                     cpu_count: 2,
+                    last_seen_at: new Date((NOW - 23) * 1000).toISOString(),
                     is_online: true,
                     latest: {
-                        recorded_at: '2026-12-18T12:00:00Z',
+                        recorded_at: new Date((NOW - 23) * 1000).toISOString(),
                         cpu: 41.6,
+                        load: [1.6, 0.5, 0.6],
                         memory: 63,
-                        load: [0.31, 0.5, 0.6],
+                        memory_used: 1_200_000_000,
+                        memory_total: 1_900_000_000,
+                        disk: 92,
+                        disk_used: 52_000_000_000,
+                        disk_total: 57_000_000_000,
                     },
+                    cpu_hour: [
+                        { t: NOW - 180, cpu: 30, cpu_max: 50 },
+                        { t: NOW - 120, cpu: 35, cpu_max: 60 },
+                        { t: NOW - 60, cpu: 41.6, cpu_max: 70 },
+                    ],
+                },
+                {
+                    id: 10,
+                    name: 'db-1',
+                    cpu_count: 1,
+                    last_seen_at: new Date((NOW - 900) * 1000).toISOString(),
+                    is_online: false,
+                    latest: null,
+                    cpu_hour: [],
                 },
             ]}
             windows={[5, 15, 30, 60]}
@@ -244,6 +264,77 @@ describe('live page', () => {
         expect(last.searchParams.get('minutes')).toBe('15');
         expect(last.searchParams.get('since')).toBeNull();
         expect(window.localStorage.getItem('laraowl.live.minutes')).toBe('15');
+    });
+
+    it("shows each server with its usage and its apps' traffic, and follows one server", async () => {
+        fetchMock.mockImplementation(() =>
+            answer({
+                seconds: [
+                    { t: NOW - 30, p: 1, r: 60 },
+                    { t: NOW - 30, p: 2, r: 30 },
+                    { t: NOW - 30, p: 3, r: 6 },
+                ],
+                events: [
+                    {
+                        id: 2,
+                        at: NOW - 30,
+                        p: 3,
+                        type: 'request',
+                        label: 'GET',
+                        detail: '/guide',
+                        status: 200,
+                        tone: null,
+                        duration: 1000,
+                        source: 'human',
+                    },
+                    {
+                        id: 1,
+                        at: NOW - 30,
+                        p: 1,
+                        type: 'request',
+                        label: 'GET',
+                        detail: '/cart',
+                        status: 200,
+                        tone: null,
+                        duration: 1000,
+                        source: 'human',
+                    },
+                ],
+            }),
+        );
+
+        const { container } = renderLive();
+        await settle();
+
+        const web = within(
+            container.querySelector<HTMLElement>('[data-server="web-1"]')!,
+        );
+        expect(web.getByText('42%')).toBeTruthy();
+        expect(web.getByText('2 vCPU')).toBeTruthy();
+        expect(web.getByText('92%')).toBeTruthy();
+        expect(web.getByText('1.60')).toBeTruthy();
+        // Requests a second over the last minute: Shop 1, Blog 0.5, both 1.5.
+        expect(web.getByText('Shop')).toBeTruthy();
+        expect(web.getByText('1/s')).toBeTruthy();
+        expect(web.getByText('0.5/s')).toBeTruthy();
+        expect(web.getByText('1.5/s')).toBeTruthy();
+        expect(web.getByText('Sampled 23s ago')).toBeTruthy();
+
+        const db = within(
+            container.querySelector<HTMLElement>('[data-server="db-1"]')!,
+        );
+        expect(db.getByText(/Offline · last seen/)).toBeTruthy();
+        expect(screen.getByText('1/2 online')).toBeTruthy();
+
+        fireEvent.click(web.getByRole('button', { name: 'Follow' }));
+
+        expect(screen.getByText(/The apps on web-1/)).toBeTruthy();
+        expect(web.getByRole('button', { name: 'Following' })).toBeTruthy();
+        expect(screen.getByText('/cart')).toBeTruthy();
+        expect(screen.queryByText('/guide')).toBeNull();
+
+        fireEvent.click(web.getByRole('button', { name: 'Following' }));
+        expect(screen.getByText('/guide')).toBeTruthy();
     });
 
     it('says so when the server stops answering', async () => {

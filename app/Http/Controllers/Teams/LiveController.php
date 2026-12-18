@@ -32,8 +32,8 @@ class LiveController extends Controller
         return Inertia::render('live/index', [
             'apps' => $current_team->projects()
                 ->orderBy('name')
-                ->get(['id', 'name', 'slug'])
-                ->map(fn (Project $project) => $project->only(['id', 'name', 'slug']))
+                ->get(['id', 'name', 'slug', 'server_id'])
+                ->map(fn (Project $project) => $project->only(['id', 'name', 'slug', 'server_id']))
                 ->values(),
             'servers' => $this->servers->latest($current_team),
             'windows' => LiveWindow::WINDOWS,

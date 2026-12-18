@@ -148,9 +148,11 @@ test('a window the page does not offer is refused', function () {
         ->assertUnprocessable();
 });
 
-test('the servers\' newest samples come along when asked for', function () {
+test('the servers\' newest samples and last hour of CPU come along when asked for', function () {
     [$user, $team] = liveTeam();
     $server = Server::factory()->create(['team_id' => $team->id, 'name' => 'web-1']);
+    ServerMetric::factory()->for($server)->minutesAgo(90)->create(['cpu_percent' => 99]);
+    ServerMetric::factory()->for($server)->minutesAgo(2)->create(['cpu_percent' => 20]);
     ServerMetric::factory()->for($server)->minutesAgo(1)->create(['cpu_percent' => 37.25]);
 
     $this->actingAs($user)
@@ -159,7 +161,11 @@ test('the servers\' newest samples come along when asked for', function () {
 
     $this->getJson(route('live.data', ['current_team' => $team->slug, 'servers' => 1]))
         ->assertJsonPath('servers.0.name', 'web-1')
-        ->assertJsonPath('servers.0.latest.cpu', 37.3);
+        ->assertJsonPath('servers.0.latest.cpu', 37.3)
+        ->assertJsonPath('servers.0.cpu_hour', [
+            ['t' => now()->startOfMinute()->subMinutes(2)->getTimestamp(), 'cpu' => 20, 'cpu_max' => 20],
+            ['t' => now()->startOfMinute()->subMinute()->getTimestamp(), 'cpu' => 37.3, 'cpu_max' => 37.3],
+        ]);
 });
 
 test('the live page lists the team\'s apps and servers', function () {
@@ -172,6 +178,7 @@ test('the live page lists the team\'s apps and servers', function () {
         ->assertInertia(fn (Assert $page) => $page
             ->component('live/index', false)
             ->where('apps.0.name', 'Shop')
+            ->where('apps.0.server_id', null)
             ->where('servers.0.name', 'web-1')
             ->where('windows', [5, 15, 30, 60])
         );

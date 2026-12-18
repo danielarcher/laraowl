@@ -67,8 +67,8 @@ class ServerMetricService
     }
 
     /**
-     * Every server of the team with only its newest sample: the light read
-     * the live page repeats.
+     * Every server of the team with its newest sample and its CPU over the
+     * last hour, a point a minute: the light read the live page repeats.
      *
      * @return list<array<string, mixed>>
      */
@@ -76,11 +76,16 @@ class ServerMetricService
     {
         $servers = $team->servers()->orderBy('name')->get();
         $latest = $this->latestSamples($servers->modelKeys());
+        $sparklines = $this->sparklines($servers->modelKeys(), now()->subHour(), now(), 60);
 
         return $servers
             ->map(fn (Server $server) => [
                 ...$this->summary($server),
                 'latest' => $latest->has($server->id) ? $this->presentSample($latest[$server->id]) : null,
+                'cpu_hour' => array_map(
+                    fn (array $point) => ['t' => $point['timestamp'], 'cpu' => $point['cpu'], 'cpu_max' => $point['cpu_max']],
+                    $sparklines->get($server->id, []),
+                ),
             ])
             ->values()
             ->all();

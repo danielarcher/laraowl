@@ -11,6 +11,9 @@ export default defineConfig({
     },
     test: {
         environment: 'jsdom',
+        // Node 26 ships its own localStorage, which shadows jsdom's and throws
+        // without --localstorage-file. Turn it off so the tests get jsdom's.
+        execArgv: ['--no-experimental-webstorage'],
         include: ['resources/js/**/*.test.{ts,tsx}'],
         setupFiles: ['resources/js/test/setup.ts'],
         restoreMocks: true,

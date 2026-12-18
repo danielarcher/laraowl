@@ -75,6 +75,7 @@ function laravelRustExport(): ExportTraceServiceRequest
             'target' => 'laravel::request', 'http.request.method' => 'GET', 'url.path' => '/heroes/eirlys', 'url.scheme' => 'https',
             'http.route' => '/heroes/{hero}', 'http.response.status_code' => 200, 'client.address' => '203.0.113.9',
             'user_agent.original' => 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0', 'server.address' => 'app.test', 'user.id' => '42',
+            'user.full_name' => 'Ada Lovelace', 'user.email' => 'ada@example.com',
         ], SpanKind::SPAN_KIND_SERVER),
         otlpSpan('2', '1', 'SELECT heroes', 2, 4, $query('heroes'), SpanKind::SPAN_KIND_CLIENT),
         otlpSpan('3', '1', 'SELECT ratings', 5, 110, $query('ratings'), SpanKind::SPAN_KIND_CLIENT),
@@ -116,7 +117,7 @@ test('a Laravel for Rust export is stored as its requests, jobs and commands, wi
     $records = $project->records()->orderBy('id')->get()->groupBy('type');
 
     expect($project->records()->orderBy('id')->pluck('type')->all())
-        ->toBe(['request', 'query', 'outgoing-request', 'job-attempt', 'exception', 'log', 'command']);
+        ->toBe(['request', 'user', 'query', 'outgoing-request', 'job-attempt', 'exception', 'log', 'command']);
 
     expect($records['request'][0]->payload)->toMatchArray([
         'method' => 'GET',
@@ -133,6 +134,8 @@ test('a Laravel for Rust export is stored as its requests, jobs and commands, wi
         'deploy' => '5cba1e5',
         'trace_id' => str_repeat('ab', 16),
     ])->and($records['request'][0]->payload['headers'])->toContain('Firefox/140.0');
+
+    expect($records['user'][0]->payload)->toMatchArray(['id' => '42', 'name' => 'Ada Lovelace', 'username' => 'ada@example.com']);
 
     expect($records['query'][0]->payload)->toMatchArray([
         'sql' => 'select * from ratings where hero_id = ?',

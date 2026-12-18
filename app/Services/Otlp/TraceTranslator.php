@@ -14,8 +14,10 @@ use Opentelemetry\Proto\Trace\V1\Status\StatusCode;
  * shapes laraowl/client sends. Each request, command, scheduled task and job
  * attempt becomes a record, with the queries, cache calls, outgoing requests
  * and mail beneath it counted on it. Outgoing requests and slow queries are
- * also kept as records of their own; a failed span becomes an exception, and
- * a warning or error logged inside a span becomes a log.
+ * also kept as records of their own; a failed span becomes an exception, a
+ * warning or error logged inside a span becomes a log, and a signed-in user a
+ * request or job names (`user.full_name`, `user.email`) becomes a user record,
+ * once an export.
  *
  * Spans are read by the conventions Laravel for Rust exports: its `target`
  * attribute says what a span is, the rest follows OpenTelemetry's semantic
@@ -75,6 +77,7 @@ class TraceTranslator
         }
 
         $records = [];
+        $users = [];
 
         foreach ($spans as $id => $span) {
             $own = $attributes[$id];
@@ -83,6 +86,10 @@ class TraceTranslator
 
             if (in_array($kinds[$id], ['request', 'command', 'scheduled-task', 'job-attempt'], true)) {
                 $records[] = $this->executionRecord($kinds[$id], $span, $own, $counts[$id] ?? [], $execution);
+            }
+
+            if (in_array($kinds[$id], ['request', 'job-attempt'], true) && ($user = $this->userRecord($span, $own)) !== null && ! isset($users[$user['id']])) {
+                $records[] = $users[$user['id']] = $user;
             }
 
             if ($kinds[$id] === null && isset($own['url.full'])) {
@@ -476,6 +483,33 @@ class TraceTranslator
         $user = $attributes['user.id'] ?? $attributes['enduser.id'] ?? null;
 
         return $user === null || $user === '' ? null : (string) $user;
+    }
+
+    /**
+     * The signed-in user as laraowl/client describes them, when the span
+     * names them as well as giving their id.
+     *
+     * @param  array<string, mixed>  $attributes
+     * @return array{v: int, t: string, timestamp: float, id: string, name: string, username: string}|null
+     */
+    private function userRecord(Span $span, array $attributes): ?array
+    {
+        $id = $this->user($attributes);
+        $name = $attributes['user.full_name'] ?? $attributes['user.name'] ?? null;
+        $username = $attributes['user.email'] ?? $attributes['user.name'] ?? null;
+
+        if ($id === null || ($name === null && $username === null)) {
+            return null;
+        }
+
+        return [
+            'v' => 1,
+            't' => 'user',
+            'timestamp' => $this->seconds((int) $span->getStartTimeUnixNano()),
+            'id' => $id,
+            'name' => (string) ($name ?? ''),
+            'username' => (string) ($username ?? ''),
+        ];
     }
 
     /**

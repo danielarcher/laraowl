@@ -69,7 +69,10 @@ return [
             'connection' => env('REDIS_QUEUE_CONNECTION', 'default'),
             'queue' => env('REDIS_QUEUE', 'default'),
             'retry_after' => (int) env('REDIS_QUEUE_RETRY_AFTER', 90),
-            'block_for' => null,
+            // The worker waits on the queue for up to this many seconds
+            // instead of checking it every few, so an ingest drain starts as
+            // soon as a batch arrives (the live page shows data that fresh).
+            'block_for' => (int) env('REDIS_QUEUE_BLOCK_FOR', 5) ?: null,
             'after_commit' => false,
         ],
 
